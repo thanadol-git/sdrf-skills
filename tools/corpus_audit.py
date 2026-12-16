@@ -18,7 +18,10 @@ technical replicates, enrichment/IP hints without an enrichment column,
 multiplex runs lacking a preparation batch, bridge/reference sources split by
 ``_expN`` / ``_plexN`` style suffixes, clinical/oncology columns without the
 matching template, ``factor value[x]`` without a mirrored characteristics/comment
-column, and EV spike-ins without ``characteristics[cellular component]``.
+column, EV spike-ins without ``characteristics[cellular component]``,
+``dia-acquisition`` paired with an ``NT=…;AC=…`` DIA acquisition value (installed
+validator wants the bare label), and ``iRT`` hints without a spiked-compound
+column.
 
 Typical Nordic pilot::
 
@@ -288,6 +291,11 @@ _ALIQUOT_SOURCE_RE = re.compile(r"(?i)^(?P<stem>.+?)[-_]?(?P<n>[12])$")
 _EV_TEXT_RE = re.compile(
     r"(?i)\b(?:extracellular\s+vesicles?|exosomes?|\brEVs?\b|\bEVs?\b)\b"
 )
+_DIA_NT_AC_RE = re.compile(
+    r"(?i)NT=\s*Data-independent\s+acquisition\b.*\bAC\s*="
+)
+_IRT_HINT_RE = re.compile(r"(?i)(?:^|[^A-Za-z0-9])iRT(?:[^A-Za-z0-9]|$)")
+_IRT_SPIKE_RE = re.compile(r"(?i)\biRT\b|Biognosys|Ki-3002")
 # TERMS.tsv columns licensed only by clinical-metadata / oncology-metadata.
 _CLINICAL_ONLY_TERMS = frozenset({
     "treatment status", "treatment response", "body mass index", "compound",
@@ -742,6 +750,41 @@ def cheap_sdrf_findings(path: Path) -> list[Finding]:
                 "ev_without_cellular_component", "major",
                 "extracellular vesicle / exosome text is present (e.g. spiked compound) but "
                 "characteristics[cellular component] is missing or only placeholders"))
+
+    # dia-acquisition template + NT=/AC= DIA value fails installed parse_sdrf
+    # (wants bare 'Data-independent acquisition') — nordic5 / PXD025431.
+    acq_i = _col("comment[proteomics data acquisition method]")
+    if "dia-acquisition" in declared_templates and acq_i is not None:
+        nt_ac_vals = sorted({
+            _cell(r, acq_i) for r in rows
+            if _DIA_NT_AC_RE.search(_cell(r, acq_i))
+        })
+        if nt_ac_vals:
+            findings.append(Finding(
+                "dia_nt_ac_with_dia_template", "major",
+                "dia-acquisition template is declared but comment[proteomics data "
+                "acquisition method] uses NT=/AC= form "
+                f"(e.g. {nt_ac_vals[0]!r}); use the bare label "
+                "'Data-independent acquisition' for the installed validator"))
+
+    # iRT in file/assay/source without an informative spiked-compound column.
+    spike_vals = (
+        {_cell(r, spike_i) for r in rows} if spike_i is not None else set()
+    )
+    irt_spike = any(_IRT_SPIKE_RE.search(v) for v in spike_vals if not _is_placeholder(v))
+    if not irt_spike:
+        irt_hint_cols = [i for i in (file_i, _col("assay name"), src_i) if i is not None]
+        irt_hint = any(
+            _IRT_HINT_RE.search(_cell(r, i))
+            for r in rows
+            for i in irt_hint_cols
+        )
+        if irt_hint:
+            findings.append(Finding(
+                "irt_hint_without_spike", "major",
+                "iRT appears in data file / assay / source name but "
+                "characteristics[spiked compound] is missing or does not record an "
+                "iRT / Biognosys spike-in"))
 
     return findings
 

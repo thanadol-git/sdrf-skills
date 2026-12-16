@@ -346,6 +346,49 @@ def test_review_pilot1_heuristics(tmp_path: Path):
     codes = {f.code for f in cheap_sdrf_findings(path)}
     assert "ev_without_cellular_component" not in codes
 
+
+def test_nordic5_dia_and_irt_heuristics(tmp_path: Path):
+    """DIA NT=/AC= under dia-acquisition, and iRT filenames without spike-in."""
+    path = tmp_path / "x.sdrf.tsv"
+
+    path.write_text(
+        "source name\tcomment[data file]\tcomment[proteomics data acquisition method]\t"
+        "comment[sdrf template]\tcomment[sdrf template]\t"
+        "characteristics[treatment]\tfactor value[treatment]\n"
+        "s1\ta.raw\tNT=Data-independent acquisition;AC=PRIDE:0000450\t"
+        "NT=ms-proteomics;VV=v1\tNT=dia-acquisition;VV=v1\tctrl\tctrl\n"
+    )
+    by = {f.code: f.severity for f in cheap_sdrf_findings(path)}
+    assert by["dia_nt_ac_with_dia_template"] == "major"
+
+    # Bare DIA label is fine with the dia-acquisition template.
+    path.write_text(
+        "source name\tcomment[data file]\tcomment[proteomics data acquisition method]\t"
+        "comment[sdrf template]\tcomment[sdrf template]\t"
+        "characteristics[treatment]\tfactor value[treatment]\n"
+        "s1\ta.raw\tData-independent acquisition\t"
+        "NT=ms-proteomics;VV=v1\tNT=dia-acquisition;VV=v1\tctrl\tctrl\n"
+    )
+    codes = {f.code for f in cheap_sdrf_findings(path)}
+    assert "dia_nt_ac_with_dia_template" not in codes
+
+    # iRT in filename without spiked compound.
+    path.write_text(
+        "source name\tcomment[data file]\tcharacteristics[treatment]\tfactor value[treatment]\n"
+        "s1\trun_iRT_01.raw\tctrl\tctrl\n"
+    )
+    by = {f.code: f.severity for f in cheap_sdrf_findings(path)}
+    assert by["irt_hint_without_spike"] == "major"
+
+    # iRT spike-in recorded clears the finding.
+    path.write_text(
+        "source name\tcomment[data file]\tcharacteristics[spiked compound]\t"
+        "characteristics[treatment]\tfactor value[treatment]\n"
+        "s1\trun_iRT_01.raw\tCT=peptide;CN=iRT peptides (Biognosys)\tctrl\tctrl\n"
+    )
+    codes = {f.code for f in cheap_sdrf_findings(path)}
+    assert "irt_hint_without_spike" not in codes
+
 def _git_repo_with_annotations(tmp_path: Path, monkeypatch) -> tuple[Path, Path]:
     import subprocess
     repo = tmp_path / "campaign"

@@ -661,18 +661,31 @@ def cheap_sdrf_findings(path: Path) -> list[Finding]:
             src = _cell(r, src_i)
             if src:
                 by_factor.setdefault(tuple(_cell(r, i) for i in f_idx), set()).add(src)
+        # Sources whose biological replicate is explicitly different are declared
+        # independent samples, not aliquots of one pool.
+        src_biorep: dict[str, set[str]] = {}
+        if bio_i is not None:
+            for r in rows:
+                src = _cell(r, src_i)
+                if src:
+                    src_biorep.setdefault(src, set()).add(_cell(r, bio_i))
         aliquot_pairs = []
         for sources in by_factor.values():
-            stems: dict[str, set[str]] = {}
+            stems: dict[str, dict[str, str]] = {}
             for src in sources:
                 if _SPLIT_BRIDGE_SOURCE_RE.match(src):
                     continue  # handled by possible_split_reference_sources
                 m = _ALIQUOT_SOURCE_RE.match(src)
                 if m and len(m.group("stem")) >= 1:
-                    stems.setdefault(m.group("stem").lower(), set()).add(m.group("n"))
-            for stem, nums in stems.items():
-                if nums >= {"1", "2"}:
-                    aliquot_pairs.append(stem)
+                    stems.setdefault(m.group("stem").lower(), {})[m.group("n")] = src
+            for stem, by_n in stems.items():
+                if not set(by_n) >= {"1", "2"}:
+                    continue
+                reps = [src_biorep.get(by_n[n], set()) for n in ("1", "2")]
+                informative = all(v and not any(_is_placeholder(x) for x in v) for v in reps)
+                if informative and reps[0].isdisjoint(reps[1]):
+                    continue  # distinct biological replicates, not aliquots
+                aliquot_pairs.append(stem)
         if aliquot_pairs:
             findings.append(Finding(
                 "possible_aliquot_split_sources", "minor",

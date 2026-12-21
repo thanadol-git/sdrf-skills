@@ -292,6 +292,18 @@ def test_timo_review_heuristics(tmp_path: Path):
     by = {f.code: f.severity for f in cheap_sdrf_findings(path)}
     assert by["possible_aliquot_split_sources"] == "minor"
 
+    # Numbered sources that are declared distinct biological replicates are not aliquots.
+    path.write_text(
+        "source name\tcomment[data file]\tcomment[label]\tcharacteristics[biological replicate]\t"
+        "comment[technical replicate]\tcharacteristics[condition]\tfactor value[condition]\n"
+        "ctrl rep1\ta.raw\tSILAC light\t1\t1\tctrl\tctrl\n"
+        "ctrl rep2\tb.raw\tSILAC light\t2\t1\tctrl\tctrl\n"
+        "treat rep1\ta.raw\tSILAC heavy\t1\t1\ttreat\ttreat\n"
+        "treat rep2\tb.raw\tSILAC heavy\t2\t1\ttreat\ttreat\n"
+    )
+    codes = {f.code for f in cheap_sdrf_findings(path)}
+    assert "possible_aliquot_split_sources" not in codes
+
 
 def test_review_pilot1_heuristics(tmp_path: Path):
     """Cheap findings from Nordic review_pilot1 repairs."""

@@ -77,6 +77,29 @@ def test_inventory_and_actions(tmp_path: Path):
     assert "missing" in by["PXD000005"].classes
 
 
+def test_blocked_sandbox_drafts_are_not_promoted(tmp_path: Path):
+    """A sandbox draft held by BLOCKED.md or a local blocker note waits for evidence."""
+    from tools.corpus_audit import ACT_INSPECT
+    root = tmp_path / "bigbio"
+    # draft + BLOCKED.md in sandbox ("both")
+    (root / "sandbox" / "PXD000030").mkdir(parents=True)
+    _write_sdrf(root / "sandbox" / "PXD000030" / "PXD000030.sdrf.tsv", n_sources=1)
+    (root / "sandbox" / "PXD000030" / "BLOCKED.md").write_text("# blocked\n")
+    # plain sandbox draft, but a local blocker note covers it
+    (root / "sandbox" / "PXD000031").mkdir(parents=True)
+    _write_sdrf(root / "sandbox" / "PXD000031" / "PXD000031.sdrf.tsv", n_sources=1)
+    local = tmp_path / "annotations"
+    local.mkdir()
+    (local / "PXD000031.BLOCKED.md").write_text("blocked locally\n")
+
+    by = {r.accession: r for r in audit_corpus(
+        root, ["PXD000030", "PXD000031"], local_annotations=local).records}
+    assert by["PXD000030"].sandbox_kind == "both"
+    assert by["PXD000030"].action == ACT_INSPECT
+    assert by["PXD000031"].sandbox_kind == "draft"
+    assert by["PXD000031"].action == ACT_INSPECT
+
+
 def test_biolrep_all_ones_is_advisory(tmp_path: Path):
     path = tmp_path / "x.sdrf.tsv"
     _write_sdrf(path, biolrep="1", n_sources=4)

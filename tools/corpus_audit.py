@@ -939,6 +939,10 @@ def choose_action(rec: AccessionAudit) -> str:
         if rec.sandbox_kind in ("draft", "both"):
             if has_blocker:
                 return ACT_REANNOTATE
+            # A sandbox draft next to a BLOCKED.md, or one a local blocker note
+            # covers, is held on purpose: it waits for evidence, not for promotion.
+            if rec.sandbox_kind == "both" or rec.local_blocked:
+                return ACT_INSPECT
             if has_major:
                 return ACT_FIX
             return ACT_PROMOTE

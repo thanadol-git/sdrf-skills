@@ -67,7 +67,9 @@ def test_inventory_and_actions(tmp_path: Path):
     assert by["PXD000001"].action == ACT_DELETE_SANDBOX
     assert by["PXD000001"].in_datasets and by["PXD000001"].in_sandbox
 
-    assert by["PXD000002"].action == ACT_DELETE_SANDBOX
+    # A blocker-only sandbox folder with no canonical dataset is a deliberate
+    # record of why the accession is held: inspect, never delete.
+    assert by["PXD000002"].action != ACT_DELETE_SANDBOX
     assert by["PXD000002"].sandbox_kind == "blocked"
 
     assert by["PXD000003"].action == ACT_PROMOTE

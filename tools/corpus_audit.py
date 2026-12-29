@@ -933,7 +933,9 @@ def choose_action(rec: AccessionAudit) -> str:
 
     if rec.in_sandbox and not rec.in_datasets:
         if rec.sandbox_kind == "blocked":
-            return ACT_DELETE_SANDBOX if not rec.local_sdrf else ACT_INSPECT
+            # A BLOCKED.md with no canonical dataset is the deliberate record of
+            # why the accession is held (sandbox/README.md); keep it, do not delete.
+            return ACT_INSPECT
         if rec.sandbox_kind == "empty":
             return ACT_DELETE_SANDBOX
         if rec.sandbox_kind in ("draft", "both"):

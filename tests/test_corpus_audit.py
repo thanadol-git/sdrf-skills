@@ -225,7 +225,7 @@ def test_timo_review_heuristics(tmp_path: Path):
     )
     by = {f.code: f.severity for f in cheap_sdrf_findings(path)}
     assert by["characteristic_varies_without_factor"] == "major"
-    assert by["fractionation_unspecified"] == "major"
+    assert by["fractionation_unspecified"] == "minor"
 
     # Biolrep collapsed within a factor group (two individuals both = 1).
     path.write_text(
@@ -278,7 +278,7 @@ def test_timo_review_heuristics(tmp_path: Path):
         "rcg\tr_F5.raw\t5\tnot available\trcg\trcg\n"
     )
     by = {f.code: f.severity for f in cheap_sdrf_findings(path)}
-    assert by["fractionation_unspecified"] == "major"
+    assert by["fractionation_unspecified"] == "minor"
 
     # iTRAQ aliquot-like C1/C2 sources under one factor.
     path.write_text(
@@ -336,7 +336,7 @@ def test_review_pilot1_heuristics(tmp_path: Path):
         "s2\tb.raw\tovernight\n"
     )
     by = {f.code: f.severity for f in cheap_sdrf_findings(path)}
-    assert by["factor_without_matching_column"] == "major"
+    assert by["factor_without_matching_column"] == "minor"
 
     # EV spike without cellular component.
     path.write_text(
@@ -371,7 +371,7 @@ def test_nordic5_dia_and_irt_heuristics(tmp_path: Path):
         "NT=ms-proteomics;VV=v1\tNT=dia-acquisition;VV=v1\tctrl\tctrl\n"
     )
     by = {f.code: f.severity for f in cheap_sdrf_findings(path)}
-    assert by["dia_nt_ac_with_dia_template"] == "major"
+    assert by["dia_nt_ac_with_dia_template"] == "info"
 
     # Bare DIA label is fine with the dia-acquisition template.
     path.write_text(

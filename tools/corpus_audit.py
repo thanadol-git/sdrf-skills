@@ -525,7 +525,7 @@ def cheap_sdrf_findings(path: Path) -> list[Finding]:
             frac_vals = {_cell(r, frac_i) for r in rows if _cell(r, frac_i)}
             if len(frac_vals) >= 2:
                 findings.append(Finding(
-                    "fractionation_unspecified", "major",
+                    "fractionation_unspecified", "minor",
                     f"{len(frac_vals)} distinct fraction identifiers but "
                     "comment[fractionation method] is missing"))
         else:
@@ -535,7 +535,7 @@ def cheap_sdrf_findings(path: Path) -> list[Finding]:
             }
             if len(unset_fracs) >= 2:
                 findings.append(Finding(
-                    "fractionation_unspecified", "major",
+                    "fractionation_unspecified", "minor",
                     f"{len(unset_fracs)} fraction identifier(s) appear on rows whose "
                     "comment[fractionation method] is a placeholder"))
 
@@ -743,7 +743,7 @@ def cheap_sdrf_findings(path: Path) -> list[Finding]:
         shown = ", ".join(orphan_factors[:3])
         more = f" (+{len(orphan_factors) - 3} more)" if len(orphan_factors) > 3 else ""
         findings.append(Finding(
-            "factor_without_matching_column", "major",
+            "factor_without_matching_column", "minor",
             f"factor value[{orphan_factors[0]}] has no mirroring characteristics/comment "
             f"column ({shown}{more}); factors must mirror the sample/run property they compare"))
 
@@ -764,8 +764,9 @@ def cheap_sdrf_findings(path: Path) -> list[Finding]:
                 "extracellular vesicle / exosome text is present (e.g. spiked compound) but "
                 "characteristics[cellular component] is missing or only placeholders"))
 
-    # dia-acquisition template + NT=/AC= DIA value fails installed parse_sdrf
-    # (wants bare 'Data-independent acquisition') — nordic5 / PXD025431.
+    # dia-acquisition template + NT=/AC= DIA value: the template RECOMMENDS
+    # NT=Data-independent acquisition;AC=PRIDE:0000450 and sdrf-pipelines >= 2.0
+    # accepts it; only the old 0.1.x validator rejects it. Advisory only.
     acq_i = _col("comment[proteomics data acquisition method]")
     if "dia-acquisition" in declared_templates and acq_i is not None:
         nt_ac_vals = sorted({
@@ -774,11 +775,11 @@ def cheap_sdrf_findings(path: Path) -> list[Finding]:
         })
         if nt_ac_vals:
             findings.append(Finding(
-                "dia_nt_ac_with_dia_template", "major",
-                "dia-acquisition template is declared but comment[proteomics data "
+                "dia_nt_ac_with_dia_template", "info",
+                "dia-acquisition template is declared and comment[proteomics data "
                 "acquisition method] uses NT=/AC= form "
-                f"(e.g. {nt_ac_vals[0]!r}); use the bare label "
-                "'Data-independent acquisition' for the installed validator"))
+                f"(e.g. {nt_ac_vals[0]!r}); this is the template's recommended form, "
+                "only sdrf-pipelines < 2.0 rejects it"))
 
     # iRT in file/assay/source without an informative spiked-compound column.
     spike_vals = (
